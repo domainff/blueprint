@@ -77,3 +77,26 @@ VITE_DOMAIN_API_BASE=http://localhost:5003/api
 
 Give the API the same dev client ID without touching tracked files:
 `dotnet user-secrets set "Google:ClientId" "<dev client id>"` inside the API project.
+
+## Apple sign-in
+
+The login modal offers "Continue with Apple" for customers whose Flock account was
+created with Apple. The button needs the Sign in with Apple Services ID in `.env`:
+
+```
+VITE_APPLE_CLIENT_ID=<services id, e.g. com.example.site.web>
+```
+
+The same Services ID must be configured on the Domain API as `Apple:ClientId`, and the
+site's address (`https://blueprint.domainfantasyfootball.com`, no trailing slash) must be
+registered on the Services ID as both a domain and a return URL. Leave the value empty to
+hide the button.
+
+The API finds the customer by the email Apple passes on. A customer who picks Hide My
+Email gives us a made-up relay address that is on no Flock account, so the API refuses
+the sign-in with `AppleEmailHidden` and the modal shows its message.
+
+Apple does not accept `localhost` or plain `http`, so this cannot be tested end to end
+on a dev machine. Setting `VITE_APPLE_CLIENT_ID` in `.env.local` (gitignored) is enough
+to see the button; a real sign-in needs the live site, or an HTTPS tunnel address added
+to the Services ID as a second domain and return URL.
