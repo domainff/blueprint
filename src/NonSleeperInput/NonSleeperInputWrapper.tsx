@@ -6,8 +6,16 @@ import { Box, Button, Modal } from "@mui/material";
 import styles from "./NonSleeperInputWrapper.module.css";
 import axios from "axios";
 import GoogleSignInButton from '../shared/GoogleSignInButton';
-import {loginWithGoogle, persistDomainLogin} from '../auth/domainLogin';
+import AppleSignInButton from '../shared/AppleSignInButton';
+import {
+    loginWithApple,
+    loginWithGoogle,
+    persistDomainLogin,
+    type DomainLoginResult,
+} from '../auth/domainLogin';
 import {googleSignInEnabled} from '../auth/googleSignIn';
+import {appleSignInEnabled} from '../auth/appleSignIn';
+import {loginDescription, socialSignInEnabled} from '../auth/loginCopy';
 import { flockDomainLogo } from "../consts/images";
 import DomainTextField from "../shared/DomainTextField";
 import { useScreenSize } from "../BlueprintDashboard/BlueprintDashboard";
@@ -139,11 +147,15 @@ export default function NonSleeperInputWrapper() {
             });
     }
 
-    async function submitGoogleLogin(idToken: string) {
+    /** Finishes a Google or Apple sign-in: `exchange` trades the provider's token for ours. */
+    async function submitTokenLogin(
+        exchange: (idToken: string) => Promise<DomainLoginResult>,
+        idToken: string
+    ) {
         setIsLoggingIn(true);
         setLoginError('');
         try {
-            const result = await loginWithGoogle(idToken);
+            const result = await exchange(idToken);
             if (result.success) {
                 persistDomainLogin(result);
                 setIsLoggedIn(true);
@@ -184,17 +196,37 @@ export default function NonSleeperInputWrapper() {
                         BLUEPRINT DASHBOARD LOGIN
                     </div>
                     <div className={styles.loginDescription}>
-                        {googleSignInEnabled
-                            ? 'Signed up for Flock with Google? Use the Google button. Otherwise, sign in with the same email and password you use on the Flock Fantasy website.'
-                            : 'Login using the same email and password used on the Flock Fantasy website'}
+                        {loginDescription()}
                     </div>
-                    {googleSignInEnabled && (
+                    {socialSignInEnabled && (
                         <>
-                            <GoogleSignInButton
-                                onCredential={submitGoogleLogin}
-                                disabled={isLoggingIn}
-                                width={isMobile ? Math.round(width * 0.65) : 360}
-                            />
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    alignItems: 'center',
+                                    gap: 12,
+                                }}
+                            >
+                                {googleSignInEnabled && (
+                                    <GoogleSignInButton
+                                        onCredential={idToken =>
+                                            submitTokenLogin(loginWithGoogle, idToken)
+                                        }
+                                        disabled={isLoggingIn}
+                                        width={isMobile ? Math.round(width * 0.65) : 360}
+                                    />
+                                )}
+                                {appleSignInEnabled && (
+                                    <AppleSignInButton
+                                        onCredential={idToken =>
+                                            submitTokenLogin(loginWithApple, idToken)
+                                        }
+                                        disabled={isLoggingIn}
+                                        width={isMobile ? Math.round(width * 0.65) : 360}
+                                    />
+                                )}
+                            </div>
                             <div className={styles.loginDivider}>OR</div>
                         </>
                     )}

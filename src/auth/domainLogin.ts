@@ -4,7 +4,7 @@ import axios from 'axios';
 export const DOMAIN_API_BASE =
     import.meta.env.VITE_DOMAIN_API_BASE || 'https://domainffapi.azurewebsites.net/api';
 
-/** Shape of the Domain API's login result (shared by the Flock password and Google paths). */
+/** Shape of the Domain API's login result (shared by the Flock password, Google and Apple paths). */
 export type DomainLoginResult = {
     success: boolean;
     code: string;
@@ -17,14 +17,17 @@ export type DomainLoginResult = {
 };
 
 /**
- * Exchanges a Google ID token for a Domain token. Resolves with the API's result on
+ * Exchanges a provider's ID token for a Domain token. Resolves with the API's result on
  * both success and the mapped error statuses (400/401/409/500), so callers always
  * get a code and a user-facing message.
  */
-export async function loginWithGoogle(idToken: string): Promise<DomainLoginResult> {
+async function exchangeIdToken(
+    provider: 'google' | 'apple',
+    idToken: string
+): Promise<DomainLoginResult> {
     try {
         const res = await axios.post<DomainLoginResult>(
-            `${DOMAIN_API_BASE}/Auth/google`,
+            `${DOMAIN_API_BASE}/Auth/${provider}`,
             {idToken}
         );
         return res.data;
@@ -38,6 +41,16 @@ export async function loginWithGoogle(idToken: string): Promise<DomainLoginResul
             message: 'Could not reach the Domain API. Please try again.',
         };
     }
+}
+
+/** Signs in with the credential from Google's button. */
+export function loginWithGoogle(idToken: string): Promise<DomainLoginResult> {
+    return exchangeIdToken('google', idToken);
+}
+
+/** Signs in with the identity token from Sign in with Apple. */
+export function loginWithApple(idToken: string): Promise<DomainLoginResult> {
+    return exchangeIdToken('apple', idToken);
 }
 
 /** Stores the Domain session exactly the way the password login always has. */

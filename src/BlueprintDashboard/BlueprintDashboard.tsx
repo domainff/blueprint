@@ -17,8 +17,16 @@ import {toPng} from 'html-to-image';
 import {ArrowLeft, ChevronRight, Download, Eye, Help, Maximize, Minimize, X, ZoomIn, ZoomOut} from './icons';
 import axios from 'axios';
 import GoogleSignInButton from '../shared/GoogleSignInButton';
-import {loginWithGoogle, persistDomainLogin} from '../auth/domainLogin';
+import AppleSignInButton from '../shared/AppleSignInButton';
+import {
+    loginWithApple,
+    loginWithGoogle,
+    persistDomainLogin,
+    type DomainLoginResult,
+} from '../auth/domainLogin';
 import {googleSignInEnabled} from '../auth/googleSignIn';
+import {appleSignInEnabled} from '../auth/appleSignIn';
+import {loginDescription, socialSignInEnabled} from '../auth/loginCopy';
 import { WrappedNewRookieDraft } from '../NewRookieDraft/NewRookieDraft';
 import { WrappedNewV1 } from '../NewV1/NewV1';
 import { WrappedPremium } from '../Premium/Premium';
@@ -388,11 +396,15 @@ export default function BlueprintDashboard() {
         // setZoomIndex(prev => Math.min(prev + 1, ZOOM_LEVELS.length - 1));
     const zoomOut = () => setZoomLevel(prev => prev / 1.1); //() => setZoomIndex(prev => Math.max(prev - 1, 0));
 
-    async function submitGoogleLogin(idToken: string) {
+    /** Finishes a Google or Apple sign-in: `exchange` trades the provider's token for ours. */
+    async function submitTokenLogin(
+        exchange: (idToken: string) => Promise<DomainLoginResult>,
+        idToken: string
+    ) {
         setIsLoggingIn(true);
         setLoginError('');
         try {
-            const result = await loginWithGoogle(idToken);
+            const result = await exchange(idToken);
             if (result.success) {
                 persistDomainLogin(result);
                 setIsLoggedIn(true);
@@ -871,17 +883,37 @@ export default function BlueprintDashboard() {
                         BLUEPRINT DASHBOARD LOGIN
                     </div>
                     <div className={styles.loginDescription}>
-                        {googleSignInEnabled
-                            ? 'Signed up for Flock with Google? Use the Google button. Otherwise, sign in with the same email and password you use on the Flock Fantasy website.'
-                            : 'Login using the same email and password used on the Flock Fantasy website'}
+                        {loginDescription()}
                     </div>
-                    {googleSignInEnabled && (
+                    {socialSignInEnabled && (
                         <>
-                            <GoogleSignInButton
-                                onCredential={submitGoogleLogin}
-                                disabled={isLoggingIn}
-                                width={isMobile ? Math.round(width * 0.65) : 360}
-                            />
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    alignItems: 'center',
+                                    gap: 12,
+                                }}
+                            >
+                                {googleSignInEnabled && (
+                                    <GoogleSignInButton
+                                        onCredential={idToken =>
+                                            submitTokenLogin(loginWithGoogle, idToken)
+                                        }
+                                        disabled={isLoggingIn}
+                                        width={isMobile ? Math.round(width * 0.65) : 360}
+                                    />
+                                )}
+                                {appleSignInEnabled && (
+                                    <AppleSignInButton
+                                        onCredential={idToken =>
+                                            submitTokenLogin(loginWithApple, idToken)
+                                        }
+                                        disabled={isLoggingIn}
+                                        width={isMobile ? Math.round(width * 0.65) : 360}
+                                    />
+                                )}
+                            </div>
                             <div className={styles.loginDivider}>OR</div>
                         </>
                     )}
